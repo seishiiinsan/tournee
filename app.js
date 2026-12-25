@@ -3,6 +3,19 @@ const $app = document.getElementById('app'), $title = document.getElementById('t
 let cleanups = [];
 const onLeave = f => cleanups.push(f);
 
+// Couleur de fond / d'encre de chaque jeu : l'écran entier prend la couleur du jeu en cours,
+// pour qu'on reconnaisse la partie d'un coup d'oeil quand le téléphone change de main dans une pièce sombre.
+const INK = ['#0d0d0f', '#f2efe9'];
+const THEMES = { undercover: ['#2c3cff', '#ffffff'], susceptible: ['#ff5b2e', '#160a04'], buzzer: ['#f2b01e', '#160f02'],
+  av: ['#8fe0bd', '#06241a'], jamais: ['#c9a6ff', '#1c0f33'], susc: ['#ff5b2e', '#160a04'], devine: ['#f2b01e', '#160f02'], tirage: ['#ff9ec0', '#3a0a1c'] };
+function theme(id) {
+  const [bg, fg] = THEMES[id] || INK, s = document.documentElement.style;
+  s.setProperty('--bg', bg); s.setProperty('--fg', fg);
+  document.querySelector('meta[name=theme-color]').content = bg;
+  document.body.classList.toggle('home', !THEMES[id]);
+}
+const slab = (href, id, name, desc, cls = '') => { const [bg, fg] = THEMES[id]; return h('a', { class: 'slab ' + cls, href, style: `background:${bg};color:${fg}` }, h('b', {}, name), h('span', {}, desc)); };
+
 // ---------- helpers ----------
 const h = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -26,16 +39,15 @@ const split = (list, n) => { const t = Array.from({ length: n }, () => []); shuf
 // ---------- accueil ----------
 function home() {
   show(APP_NAME,
-    h('p', { class: 'mut' }, `${active().length} joueur(s) présent(s) · `, h('a', { href: '#/joueurs', style: 'color:var(--acc2)' }, 'gérer')),
-    h('h2', {}, 'Chacun son téléphone (room)'),
-    h('div', { class: 'grid' }, Object.entries(ROOM_GAMES).map(([id, g]) =>
-      h('a', { class: 'card', href: `#/room/${id}` }, h('div', { class: 'e' }, g.emoji), h('b', {}, g.name), h('span', {}, g.desc)))),
-    btn('Rejoindre une room avec un code', () => location.hash = '#/rejoindre', 'alt'),
-    h('h2', {}, 'Sur un seul téléphone'),
-    h('div', { class: 'grid' }, LOCAL_GAMES.map(g =>
-      h('a', { class: 'card', href: `#/jeu/${g.id}` }, h('div', { class: 'e' }, g.emoji), h('b', {}, g.name), h('span', {}, g.desc)))),
-    h('h2', {}, 'Groupes'),
-    h('a', { class: 'card', href: '#/joueurs' }, h('div', { class: 'e' }, '👥'), h('b', {}, 'Joueurs & équipes'), h('span', {}, 'Ajoute les prénoms, crée des équipes et garde-les pour la soirée.')));
+    h('div', { class: 'mark' }, 'Tournée'),
+    h('p', { class: 'who' }, active().length ? `Ce soir : ${active().join(', ')}` : 'Personne n’est encore inscrit.', ' ', h('a', { href: '#/joueurs' }, active().length ? 'modifier' : 'ajouter les prénoms')),
+    h('h2', {}, 'Chacun son téléphone'),
+    h('div', { class: 'slabs' }, Object.entries(ROOM_GAMES).map(([id, g], i) => slab(`#/room/${id}`, id, g.name, g.desc, i ? '' : 'hero')),
+      h('a', { class: 'slab join', href: '#/rejoindre' }, h('b', {}, 'Rejoindre avec un code'), h('span', {}, 'Quelqu’un a déjà ouvert une room'))),
+    h('h2', {}, 'Un seul téléphone, on le passe'),
+    h('div', { class: 'slabs' }, LOCAL_GAMES.map((g, i) => slab(`#/jeu/${g.id}`, g.id, g.name, g.desc, i ? '' : 'hero'))),
+    h('h2', {}, 'Les équipes'),
+    h('div', { class: 'slabs' }, h('a', { class: 'slab join', href: '#/joueurs' }, h('b', {}, 'Joueurs & équipes'), h('span', {}, 'Prénoms, tirage au sort, compositions gardées pour la soirée'))));
 }
 
 // ---------- joueurs & équipes ----------
@@ -51,7 +63,7 @@ function playersPage() {
       h('button', { 'aria-label': 'Supprimer ' + p.name, onclick: () => { players.splice(i, 1); save('players', players); draw(); } }, '✕'))));
     savedDraw();
   };
-  const teamsView = (teams) => teams.map((t, i) => h('div', { class: 'team' }, h('b', {}, `Équipe ${i + 1}`), h('div', {}, t.join(', '))));
+  const teamsView = (teams) => teams.map((t, i) => h('div', { class: 'team' }, h('b', {}, i + 1), h('div', {}, t.join(', '))));
   const gen = n => { current = split(active(), n); teamsBox.replaceChildren(...teamsView(current),
     btn('Enregistrer cette composition', () => { const name = prompt('Nom de la composition ?', `Soirée ${comps.length + 1}`); if (!name) return; comps.push({ id: Date.now(), name, teams: current }); save('comps', comps); savedDraw(); }, 'alt')); };
   const savedDraw = () => saved.replaceChildren(...comps.map((c, i) => h('div', { class: 'team' }, h('b', {}, c.name), h('button', { class: 'chip', style: 'float:right;border:0;color:var(--mut)', onclick: () => { comps.splice(i, 1); save('comps', comps); savedDraw(); } }, '✕'), ...c.teams.map((t, j) => h('div', {}, `${j + 1}. ${t.join(', ')}`)))));
@@ -75,7 +87,7 @@ function localGame(id) {
   if (id === 'av') return requirePlayers(2, g.name, () => {
     const act = deck(CONTENT.action), ver = deck(CONTENT.verite); let i = 0, order = shuffle(active());
     const turn = () => show(g.name, h('div', { class: 'big' }, order[i % order.length]), h('p', { class: 'mut' }, 'À toi de choisir'),
-      btn('Action 🔥', () => res('Action', act())), btn('Vérité 💬', () => res('Vérité', ver()), 'gold'));
+      btn('Action', () => res('Action', act())), btn('Vérité', () => res('Vérité', ver()), 'gold'));
     const res = (k, t) => show(g.name, h('p', { class: 'mut' }, `${order[i % order.length]} · ${k}`), h('div', { class: 'big' }, t), btn('Joueur suivant', () => { i++; turn(); }));
     turn();
   });
@@ -88,7 +100,7 @@ function localGame(id) {
   if (id === 'tirage') return requirePlayers(2, g.name, () => {
     let last; const out = h('div', { class: 'big' }, '?');
     const go = () => { let n = 0; const iv = setInterval(() => { last = pick(active()); out.textContent = last; if (++n > 14) clearInterval(iv); }, 90); onLeave(() => clearInterval(iv)); };
-    show(g.name, out, btn('Tirer au sort 🎲', go));
+    show(g.name, out, btn('Tirer au sort', go));
   });
   if (id === 'devine') return devine(g);
 }
@@ -116,7 +128,7 @@ function devine(g) {
     const words = deck(CONTENT.mots), scores = teams.map(() => 0), turns = teams.length * 3; let t = 0, iv;
     onLeave(() => clearInterval(iv));
     const ready = () => {
-      if (t >= turns) return show(g.name, h('div', { class: 'big' }, 'Fin de partie 🏆'), ...teams.map((tm, i) => h('div', { class: 'team' }, h('b', {}, `Équipe ${i + 1}`), ` — ${scores[i]} pt`, h('div', { class: 'hint' }, tm.join(', ')))), btn('Menu', () => location.hash = '#/'));
+      if (t >= turns) return show(g.name, h('div', { class: 'big' }, 'Fin de partie'), ...teams.map((tm, i) => h('div', { class: 'team' }, h('b', {}, `Équipe ${i + 1}`), ` — ${scores[i]} pt`, h('div', { class: 'hint' }, tm.join(', ')))), btn('Menu', () => location.hash = '#/'));
       const i = t % teams.length;
       show(g.name, h('p', { class: 'mut' }, `Manche ${Math.floor(t / teams.length) + 1}/3`), h('div', { class: 'big' }, `Équipe ${i + 1}`), h('p', { class: 'mut' }, teams[i].join(', ')),
         h('p', { class: 'hint', style: 'text-align:center' }, 'Un joueur tient le téléphone et fait deviner SANS dire le mot. 60 secondes !'), btn('Go !', () => play(i)));
@@ -207,6 +219,7 @@ function joinRoom() {
 function route() {
   cleanups.forEach(f => f()); cleanups = [];
   const [, a, b] = location.hash.slice(1).split('/');
+  theme(a === 'jeu' || a === 'room' ? b : null);
   if (a === 'joueurs') playersPage();
   else if (a === 'jeu') localGame(b);
   else if (a === 'room') hostRoom(b);

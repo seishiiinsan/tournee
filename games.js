@@ -103,7 +103,7 @@ const ROOM_GAMES = {
       if (room.phase === 'guess') return { big: `${nm(d.last)}, tu es Mr White !`, lines: ['Devine le mot des civils à voix haute. L\'hôte valide.'],
         buttons: hostBtn(pid, { label: 'Il a trouvé le mot', msg: { a: 'found' }, gold: 1 }, { label: 'Raté', msg: { a: 'missed' }, alt: 1 }) };
       const who = r => room.order.filter(id => d.role[id] === r).map(nm).join(', ');
-      return { big: d.winner === 'civil' ? 'Les civils gagnent ! 🎉' : d.winner === 'white' ? 'Mr White a trouvé le mot ! 🥷' : 'Les intrus gagnent ! 😈',
+      return { big: d.winner === 'civil' ? 'Les civils gagnent !' : d.winner === 'white' ? 'Mr White a trouvé le mot !' : 'Les intrus gagnent !',
         lines: [`Mot des civils : ${d.civil}`, `Mot de l'undercover : ${d.under}`, `Undercover : ${who('under')}`, who('white') && `Mr White : ${who('white')}`].filter(Boolean),
         buttons: hostBtn(pid, { label: 'Rejouer', msg: { a: 'again' } }) };
     },
@@ -121,7 +121,7 @@ const ROOM_GAMES = {
       const d = room.d, q = `Qui est le plus susceptible de… ${d.qs[d.i]} ?`;
       if (room.phase === 'vote') return d.votes[pid] ? { big: 'Vote enregistré', lines: [waitVotes(room)] } : { big: q, buttons: voteButtons(room, pid) };
       const t = tally(room), win = t.filter(x => x[1] === t[0][1]).map(x => room.players[x[0]].name).join(' & ');
-      return { big: `${win} 👑`, lines: [q, ...t.map(([id, n]) => `${room.players[id].name} : ${n}`)],
+      return { big: `${win}`, lines: [q, ...t.map(([id, n]) => `${room.players[id].name} : ${n}`)],
         buttons: hostBtn(pid, { label: 'Question suivante', msg: { a: 'next' } }, { label: 'Terminer', msg: { a: 'again' }, alt: 1 }) };
     },
   },
