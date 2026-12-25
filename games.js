@@ -70,7 +70,9 @@ const ROOM_GAMES = {
         d.seen[pid] = 1;
         if (Object.keys(d.seen).length === room.order.length) { d.order = shuffle(room.order); room.phase = 'talk'; }
       } else if (room.phase === 'talk' && pid === 'host' && m.a === 'vote') room.phase = 'vote';
-      else if (room.phase === 'vote' && m.a === 'v' && !d.dead[pid] && !d.dead[m.to] && m.to !== pid && !d.votes[pid]) {
+      else if (room.phase === 'vote' && room.local && pid === 'host' && m.a === 'elim') {
+        d.last = m.to || null; if (d.last) d.dead[d.last] = 1; room.phase = 'result';
+      } else if (room.phase === 'vote' && m.a === 'v' && !d.dead[pid] && !d.dead[m.to] && m.to !== pid && !d.votes[pid]) {
         d.votes[pid] = m.to;
         if (Object.keys(d.votes).length === alive().length) {
           const t = tally(room).filter(x => !d.dead[x[0]]), tie = t[1] && t[1][1] === t[0][1];

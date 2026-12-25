@@ -127,9 +127,11 @@ function localUndercover(g) {
   const sendAs = (pid, m) => { cur = null; if (m.a === 'again') G.start(room); else G.act(room, pid, m); draw(); };
   const draw = () => {
     const pid = room.phase === 'reveal' ? room.order.find(id => !room.d.seen[id])
-      : room.phase === 'vote' ? room.order.find(id => !room.d.dead[id] && !room.d.votes[id]) : null;
+      : null;
     if (pid && cur !== pid) return show(g.name, h('p', { class: 'mut' }, room.phase === 'reveal' ? 'Découvre ton mot en secret' : 'Au tour de voter'), avOf(room.players[pid].name), h('div', { class: 'big' }, `Passe le téléphone à ${room.players[pid].name}`), btn(`C'est moi, ${room.players[pid].name}`, () => { cur = pid; draw(); }));
     const v = G.view(room, pid || 'host');
+    if (room.phase === 'vote') Object.assign(v, { big: 'Pointez du doigt !', lines: ['À trois, tout le monde pointe la personne à éliminer en même temps.', 'Celui qui tient le téléphone touche le joueur désigné.'],
+      buttons: [...room.order.filter(id => !room.d.dead[id]).map(id => ({ label: room.players[id].name, msg: { a: 'elim', to: id } })), { label: 'Égalité : personne ne part', msg: { a: 'elim', to: null }, alt: 1 }] });
     if (pid && room.phase === 'reveal') v.buttons = [{ label: 'Compris, cacher mon mot', msg: { a: 'seen' } }];
     show(g.name, renderView(v, m => sendAs(pid || 'host', m)), room.phase === 'end' && btn('Menu', () => location.hash = '#/', 'alt'));
   };
