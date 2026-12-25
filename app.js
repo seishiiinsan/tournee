@@ -14,19 +14,30 @@ function theme(id) {
   document.querySelector('meta[name=theme-color]').content = bg;
   document.body.classList.toggle('home', !THEMES[id]);
 }
-const slab = (href, id, name, desc, cls = '') => { const [bg, fg] = THEMES[id]; return h('a', { class: 'slab ' + cls, href, style: `background:${bg};color:${fg}` }, h('b', {}, name), h('span', {}, desc)); };
+const card = (href, id, name, desc, tag, cls = '') => { const [bg, fg] = THEMES[id] || INK; return h('a', { class: 'card ' + cls, href, style: `--bg:${bg};--fg:${fg}` }, h('div', { class: 'art', html: ART[id] }), h('span', { class: 'tag' }, tag), h('b', {}, name), h('span', { class: 'sub' }, desc)); };
 
 // ---------- helpers ----------
 const h = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
-    else if (k === 'class') e.className = v; else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+    else if (k === 'html') e.innerHTML = v; else if (k === 'class') e.className = v; else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
   }
   kids.flat().forEach(c => { if (c === false || c == null) return; e.append(c instanceof Node ? c : document.createTextNode(c)); });
   return e;
 };
-const show = (title, ...nodes) => { $title.textContent = title; $app.replaceChildren(...nodes.flat()); window.scrollTo(0, 0); };
+let deco = null;
+const show = (title, ...nodes) => {
+  $title.textContent = title;
+  $app.replaceChildren(...nodes.flat(), ...(deco ? [h('div', { class: 'deco', html: deco })] : []));
+  window.scrollTo(0, 0);
+};
+function chrome() {
+  const [, a] = location.hash.slice(1).split('/'), t = a === 'joueurs' ? 'joueurs' : a === 'rejoindre' ? 'rejoindre' : (a === 'jeu' || a === 'room') ? '' : 'jeux';
+  document.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+  const cs = document.getElementById('ce-soir'), act = active();
+  cs.replaceChildren(h('h3', {}, `Ce soir · ${act.length}`), ...(act.length ? act.map(n => h('div', {}, n)) : [h('div', { class: 'hint' }, 'Aucun prénom')]), h('a', { href: '#/joueurs' }, 'Modifier'));
+}
 const btn = (label, onclick, cls = '') => h('button', { class: 'btn ' + cls, onclick }, label);
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('tournee.' + k)) ?? d; } catch { return d; } };
@@ -41,13 +52,12 @@ function home() {
   show(APP_NAME,
     h('div', { class: 'mark' }, 'Tournée'),
     h('p', { class: 'who' }, active().length ? `Ce soir : ${active().join(', ')}` : 'Personne n’est encore inscrit.', ' ', h('a', { href: '#/joueurs' }, active().length ? 'modifier' : 'ajouter les prénoms')),
-    h('h2', {}, 'Chacun son téléphone'),
-    h('div', { class: 'slabs' }, Object.entries(ROOM_GAMES).map(([id, g], i) => slab(`#/room/${id}`, id, g.name, g.desc, i ? '' : 'hero')),
-      h('a', { class: 'slab join', href: '#/rejoindre' }, h('b', {}, 'Rejoindre avec un code'), h('span', {}, 'Quelqu’un a déjà ouvert une room'))),
-    h('h2', {}, 'Un seul téléphone, on le passe'),
-    h('div', { class: 'slabs' }, LOCAL_GAMES.map((g, i) => slab(`#/jeu/${g.id}`, g.id, g.name, g.desc, i ? '' : 'hero'))),
-    h('h2', {}, 'Les équipes'),
-    h('div', { class: 'slabs' }, h('a', { class: 'slab join', href: '#/joueurs' }, h('b', {}, 'Joueurs & équipes'), h('span', {}, 'Prénoms, tirage au sort, compositions gardées pour la soirée'))));
+    h('h2', {}, 'Chacun sur son téléphone'),
+    h('div', { class: 'cards' }, Object.entries(ROOM_GAMES).map(([id, g], i) => card(`#/room/${id}`, id, g.name, g.desc, 'En room', i ? '' : 'hero')),
+      card('#/rejoindre', 'rejoindre', 'Rejoindre avec un code', 'Quelqu’un a déjà ouvert une room.', 'Code à 4 lettres', 'join')),
+    h('h2', {}, 'Un seul téléphone qu’on se passe'),
+    h('div', { class: 'cards' }, LOCAL_GAMES.map((g, i) => card(`#/jeu/${g.id}`, g.id, g.name, g.desc, '1 téléphone', i ? '' : 'hero')),
+      card('#/joueurs', 'equipes', 'Joueurs & équipes', 'Prénoms, équipes au hasard, compositions gardées.', 'Préparer', 'join')));
 }
 
 // ---------- joueurs & équipes ----------
@@ -220,6 +230,7 @@ function route() {
   cleanups.forEach(f => f()); cleanups = [];
   const [, a, b] = location.hash.slice(1).split('/');
   theme(a === 'jeu' || a === 'room' ? b : null);
+  deco = (a === 'jeu' || a === 'room') ? ART[b] : null; chrome();
   if (a === 'joueurs') playersPage();
   else if (a === 'jeu') localGame(b);
   else if (a === 'room') hostRoom(b);
