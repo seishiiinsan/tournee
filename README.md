@@ -1,9 +1,10 @@
 # Tournée
 
-PWA de jeux de soirée (jeux.gabin-hallosserie.com). Site statique, sans build.
+PWA de jeux de soirée (jeux.gabin-hallosserie.com), à jouer sur un seul téléphone. Site statique, sans build.
 
-- **Rooms** (chacun son téléphone) : Undercover, Qui est le plus susceptible, Buzzer. Connexion pair-à-pair via PeerJS : l'hôte fait office de serveur, les joueurs rejoignent avec un code à 4 lettres.
-- **Un seul téléphone** : Action ou Vérité, Je n'ai jamais, Le plus susceptible, Devine le mot, Tirage au sort.
-- **Joueurs & équipes** : prénoms et compositions d'équipes enregistrés sur l'appareil.
+- **Jeux** : Undercover. L'accueil trie les jeux par onglets (`CATEGORIES` dans `games.js`).
+- **Joueurs & équipes** : prénoms, personnages et compositions d'équipes enregistrés sur l'appareil.
 
-Ajouter un jeu : `games.js` (room : objet dans `ROOM_GAMES` ; local : `LOCAL_GAMES` + `localGame` dans `app.js`). Nom de l'app : constante `APP_NAME` dans `app.js` (+ `index.html`, `manifest.webmanifest`). Penser à incrémenter `V` dans `sw.js` si le cache pose problème.
+Ajouter un jeu : une entrée dans `GAMES` (`games.js`), un lanceur dans `PLAY` et une couleur dans `THEMES` (`app.js`), une illustration dans `ART` (`art.js`). Les fichiers à garder hors-ligne sont listés dans `sw.js`.
+
+Les anciennes rooms PeerJS et les autres jeux restent dans l'historique git (commit e151caa).
