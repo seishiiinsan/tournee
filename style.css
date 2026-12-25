@@ -1,0 +1,25 @@
+:root{--bg:#1a1033;--card:#2a1b4f;--acc:#ff4f81;--acc2:#ffd23f;--txt:#f5f1ff;--mut:#a99bd0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100%}
+header{position:sticky;top:0;display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--bg);z-index:5}
+#back{color:var(--acc2);font-size:2rem;text-decoration:none;line-height:1;padding:0 8px}
+h1{font-size:1.2rem;margin:0}
+main{max-width:560px;margin:0 auto;padding:8px 16px calc(32px + env(safe-area-inset-bottom))}
+h2{font-size:1rem;color:var(--mut);margin:22px 0 8px;text-transform:uppercase;letter-spacing:.06em}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:var(--card);border-radius:16px;padding:16px;color:var(--txt);text-decoration:none;display:block;border:0;text-align:left;font:inherit}
+.card b{display:block;font-size:1.05rem;margin:4px 0}.card span{color:var(--mut);font-size:.85rem}.card .e{font-size:2rem}
+.btn{display:block;width:100%;background:var(--acc);color:#fff;border:0;border-radius:14px;padding:15px;font:inherit;font-weight:700;font-size:1.05rem;margin:10px 0;text-align:center;text-decoration:none}
+.btn.alt{background:var(--card);color:var(--txt)}.btn.gold{background:var(--acc2);color:#2a1b00}.btn:disabled{opacity:.4}
+.row{display:flex;gap:8px}.row>*{flex:1}
+input{width:100%;background:var(--card);border:2px solid transparent;color:var(--txt);border-radius:12px;padding:13px;font:inherit;font-size:1rem}
+input:focus{outline:0;border-color:var(--acc)}
+.big{font-size:1.7rem;font-weight:800;text-align:center;margin:26px 0;line-height:1.25}
+.mut{color:var(--mut);text-align:center}
+.chip{display:flex;align-items:center;justify-content:space-between;background:var(--card);border-radius:12px;padding:11px 14px;margin:6px 0}
+.chip.off{opacity:.45}.chip button{background:none;border:0;color:var(--mut);font-size:1.2rem}
+.chip label{flex:1;display:flex;gap:10px;align-items:center}
+.team{background:var(--card);border-radius:14px;padding:12px 14px;margin:10px 0}.team b{color:var(--acc2)}
+.timer{font-size:3rem;text-align:center;font-weight:800;color:var(--acc2)}
+.code{font-size:3rem;letter-spacing:.3em;text-align:center;font-weight:800;color:var(--acc2);margin:10px 0}
+.hint{font-size:.85rem;color:var(--mut)}

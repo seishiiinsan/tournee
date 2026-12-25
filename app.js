@@ -1,0 +1,199 @@
+const APP_NAME = 'Tournée';
+const $app = document.getElementById('app'), $title = document.getElementById('title');
+let cleanups = [];
+const onLeave = f => cleanups.push(f);
+
+// ---------- helpers ----------
+const h = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'class') e.className = v; else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  kids.flat().forEach(c => { if (c === false || c == null) return; e.append(c instanceof Node ? c : document.createTextNode(c)); });
+  return e;
+};
+const show = (title, ...nodes) => { $title.textContent = title; $app.replaceChildren(...nodes.flat()); window.scrollTo(0, 0); };
+const btn = (label, onclick, cls = '') => h('button', { class: 'btn ' + cls, onclick }, label);
+
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem('tournee.' + k)) ?? d; } catch { return d; } };
+const save = (k, v) => localStorage.setItem('tournee.' + k, JSON.stringify(v));
+let players = load('players', []);   // [{name,on}]
+let comps = load('comps', []);       // [{id,name,teams:[[names]]}]
+const active = () => players.filter(p => p.on).map(p => p.name);
+const split = (list, n) => { const t = Array.from({ length: n }, () => []); shuffle(list).forEach((p, i) => t[i % n].push(p)); return t; };
+
+// ---------- accueil ----------
+function home() {
+  show(APP_NAME,
+    h('p', { class: 'mut' }, `${active().length} joueur(s) présent(s) · `, h('a', { href: '#/joueurs', style: 'color:var(--acc2)' }, 'gérer')),
+    h('h2', {}, 'Chacun son téléphone (room)'),
+    h('div', { class: 'grid' }, Object.entries(ROOM_GAMES).map(([id, g]) =>
+      h('a', { class: 'card', href: `#/room/${id}` }, h('div', { class: 'e' }, g.emoji), h('b', {}, g.name), h('span', {}, g.desc)))),
+    btn('Rejoindre une room avec un code', () => location.hash = '#/rejoindre', 'alt'),
+    h('h2', {}, 'Sur un seul téléphone'),
+    h('div', { class: 'grid' }, LOCAL_GAMES.map(g =>
+      h('a', { class: 'card', href: `#/jeu/${g.id}` }, h('div', { class: 'e' }, g.emoji), h('b', {}, g.name), h('span', {}, g.desc)))),
+    h('h2', {}, 'Groupes'),
+    h('a', { class: 'card', href: '#/joueurs' }, h('div', { class: 'e' }, '👥'), h('b', {}, 'Joueurs & équipes'), h('span', {}, 'Ajoute les prénoms, crée des équipes et garde-les pour la soirée.')));
+}
+
+// ---------- joueurs & équipes ----------
+function playersPage() {
+  const input = h('input', { placeholder: 'Ajouter un prénom', autocomplete: 'off', enterkeyhint: 'done' });
+  const list = h('div'), teamsBox = h('div'), saved = h('div');
+  let current = null;
+  const add = () => { const n = input.value.trim(); if (n && !players.some(p => p.name.toLowerCase() === n.toLowerCase())) { players.push({ name: n, on: true }); save('players', players); } input.value = ''; draw(); input.focus(); };
+  input.addEventListener('keydown', e => e.key === 'Enter' && add());
+  const draw = () => {
+    list.replaceChildren(...players.map((p, i) => h('div', { class: 'chip' + (p.on ? '' : ' off') },
+      h('label', {}, h('input', { type: 'checkbox', style: 'width:auto', checked: p.on, onchange: e => { p.on = e.target.checked; save('players', players); draw(); } }), p.name),
+      h('button', { 'aria-label': 'Supprimer ' + p.name, onclick: () => { players.splice(i, 1); save('players', players); draw(); } }, '✕'))));
+    savedDraw();
+  };
+  const teamsView = (teams) => teams.map((t, i) => h('div', { class: 'team' }, h('b', {}, `Équipe ${i + 1}`), h('div', {}, t.join(', '))));
+  const gen = n => { current = split(active(), n); teamsBox.replaceChildren(...teamsView(current),
+    btn('Enregistrer cette composition', () => { const name = prompt('Nom de la composition ?', `Soirée ${comps.length + 1}`); if (!name) return; comps.push({ id: Date.now(), name, teams: current }); save('comps', comps); savedDraw(); }, 'alt')); };
+  const savedDraw = () => saved.replaceChildren(...comps.map((c, i) => h('div', { class: 'team' }, h('b', {}, c.name), h('button', { class: 'chip', style: 'float:right;border:0;color:var(--mut)', onclick: () => { comps.splice(i, 1); save('comps', comps); savedDraw(); } }, '✕'), ...c.teams.map((t, j) => h('div', {}, `${j + 1}. ${t.join(', ')}`)))));
+  draw();
+  show('Joueurs & équipes', input, btn('Ajouter', add), h('p', { class: 'hint' }, "Décoche un prénom pour le laisser de côté ce soir."), list,
+    h('h2', {}, 'Créer des équipes au hasard'),
+    h('div', { class: 'row' }, [2, 3, 4, 5].map(n => btn(n + ' éq.', () => active().length >= n ? gen(n) : alert('Pas assez de joueurs présents.'), 'alt'))),
+    teamsBox, h('h2', {}, 'Compositions enregistrées'), saved);
+}
+
+// ---------- jeux locaux ----------
+function requirePlayers(min, title, render) {
+  if (active().length < min) return show(title, h('p', { class: 'mut' }, `Il faut au moins ${min} joueur(s) présent(s).`), btn('Ajouter des joueurs', () => location.hash = '#/joueurs'));
+  render();
+}
+const deck = (arr) => { let q = []; return () => { if (!q.length) q = shuffle(arr); return q.pop(); }; };
+
+function localGame(id) {
+  const g = LOCAL_GAMES.find(x => x.id === id); if (!g) return home();
+  if (id === 'av') return requirePlayers(2, g.name, () => {
+    const act = deck(CONTENT.action), ver = deck(CONTENT.verite); let i = 0, order = shuffle(active());
+    const turn = () => show(g.name, h('div', { class: 'big' }, order[i % order.length]), h('p', { class: 'mut' }, 'À toi de choisir'),
+      btn('Action 🔥', () => res('Action', act())), btn('Vérité 💬', () => res('Vérité', ver()), 'gold'));
+    const res = (k, t) => show(g.name, h('p', { class: 'mut' }, `${order[i % order.length]} · ${k}`), h('div', { class: 'big' }, t), btn('Joueur suivant', () => { i++; turn(); }));
+    turn();
+  });
+  if (id === 'jamais') { const d = deck(CONTENT.jamais); const next = () => show(g.name, h('div', { class: 'big' }, d()), h('p', { class: 'mut' }, 'Ceux qui l’ont déjà fait lèvent la main (ou boivent une gorgée).'), btn('Suivant', next)); return next(); }
+  if (id === 'susc') return requirePlayers(3, g.name, () => {
+    const d = deck(CONTENT.susceptible);
+    const next = () => show(g.name, h('p', { class: 'mut' }, 'Qui est le plus susceptible de…'), h('div', { class: 'big' }, d()), h('p', { class: 'mut' }, 'Comptez jusqu’à 3 et pointez tous en même temps !'), btn('Suivant', next));
+    next();
+  });
+  if (id === 'tirage') return requirePlayers(2, g.name, () => {
+    let last; const out = h('div', { class: 'big' }, '?');
+    const go = () => { let n = 0; const iv = setInterval(() => { last = pick(active()); out.textContent = last; if (++n > 14) clearInterval(iv); }, 90); onLeave(() => clearInterval(iv)); };
+    show(g.name, out, btn('Tirer au sort 🎲', go));
+  });
+  if (id === 'devine') return devine(g);
+}
+
+function devine(g) {
+  const start = teams => {
+    const words = deck(CONTENT.mots), scores = teams.map(() => 0), turns = teams.length * 3; let t = 0, iv;
+    onLeave(() => clearInterval(iv));
+    const ready = () => {
+      if (t >= turns) return show(g.name, h('div', { class: 'big' }, 'Fin de partie 🏆'), ...teams.map((tm, i) => h('div', { class: 'team' }, h('b', {}, `Équipe ${i + 1}`), ` — ${scores[i]} pt`, h('div', { class: 'hint' }, tm.join(', ')))), btn('Menu', () => location.hash = '#/'));
+      const i = t % teams.length;
+      show(g.name, h('p', { class: 'mut' }, `Manche ${Math.floor(t / teams.length) + 1}/3`), h('div', { class: 'big' }, `Équipe ${i + 1}`), h('p', { class: 'mut' }, teams[i].join(', ')),
+        h('p', { class: 'hint', style: 'text-align:center' }, 'Un joueur tient le téléphone et fait deviner SANS dire le mot. 60 secondes !'), btn('Go !', () => play(i)));
+    };
+    const play = i => {
+      let left = 60, w = words(); const timer = h('div', { class: 'timer' }, left), word = h('div', { class: 'big' }, w), sc = h('p', { class: 'mut' }, 'Trouvés : 0'); let found = 0;
+      iv = setInterval(() => { timer.textContent = --left; if (left <= 0) { clearInterval(iv); navigator.vibrate?.(300); scores[i] += found; t++; show(g.name, h('div', { class: 'big' }, 'Temps écoulé !'), h('p', { class: 'mut' }, `+${found} point(s) pour l’équipe ${i + 1}`), btn('Suite', ready)); } }, 1000);
+      show(g.name, timer, word, sc, btn('Trouvé ✓', () => { found++; sc.textContent = 'Trouvés : ' + found; word.textContent = words(); }), btn('Passer', () => { word.textContent = words(); }, 'alt'));
+    };
+    ready();
+  };
+  const n = active().length;
+  show(g.name, h('p', { class: 'mut' }, 'Choisis les équipes'),
+    ...comps.map(c => btn(`${c.name} (${c.teams.length} éq.)`, () => start(c.teams), 'alt')),
+    ...[2, 3, 4].map(k => btn(`Équipes aléatoires : ${k}`, () => n >= k * 1 && n >= 2 ? start(split(active(), k)) : alert('Pas assez de joueurs présents.'))),
+    h('a', { href: '#/joueurs', class: 'hint' }, 'Gérer joueurs et compositions'));
+}
+
+// ---------- rooms (PeerJS : l'hôte fait office de serveur) ----------
+const PREFIX = 'tournee-room-';
+const codeChars = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const makeCode = () => Array.from({ length: 4 }, () => pick([...codeChars])).join('');
+const savedName = () => load('myname', '');
+
+function renderView(v, send) {
+  return [v.big && h('div', { class: 'big' }, v.big), ...(v.lines || []).map(l => h('p', { class: 'mut' }, l)),
+    ...(v.buttons || []).map(b => btn(b.label, () => send(b.msg), b.gold ? 'gold' : b.alt ? 'alt' : ''))].filter(Boolean);
+}
+
+async function hostRoom(gameId) {
+  const G = ROOM_GAMES[gameId]; if (!G) return home();
+  const name = (prompt('Ton prénom ?', savedName() || active()[0] || '') || '').trim(); if (!name) { location.hash = '#/'; return; }
+  save('myname', name);
+  show(G.name, h('p', { class: 'mut' }, 'Création de la room…'));
+  const room = { game: gameId, phase: 'lobby', players: { host: { name } }, order: ['host'], d: {} };
+  let peer, code, dead = false;
+  const open = () => new Promise((res, rej) => { code = makeCode(); peer = new Peer(PREFIX + code); peer.on('open', res); peer.on('error', e => e.type === 'unavailable-id' ? open().then(res, rej) : rej(e)); });
+  try { await open(); } catch { return show(G.name, h('p', { class: 'mut' }, 'Impossible de créer la room (connexion ?).'), btn('Retour', () => location.hash = '#/')); }
+  onLeave(() => { dead = true; peer.destroy(); });
+  const conns = {}; let n = 0;
+  const lobbyView = pid => ({ big: null, lines: [`${G.desc}`, `Joueurs (${room.order.length}) : ${names(room).join(', ')}`, pid === 'host' && room.order.length < G.min ? `Il faut au moins ${G.min} joueurs.` : pid === 'host' ? '' : "En attente du lancement par l'hôte…"].filter(Boolean),
+    buttons: pid === 'host' && room.order.length >= G.min ? [{ label: 'Lancer la partie', msg: { a: 'start' } }] : [] });
+  const viewFor = pid => room.phase === 'lobby' ? lobbyView(pid) : G.view(room, pid);
+  const head = () => h('div', {}, h('p', { class: 'mut' }, 'Code de la room (à donner aux joueurs)'), h('div', { class: 'code' }, code));
+  const draw = () => { if (dead) return; show(G.name, room.phase === 'lobby' && head(), renderView(viewFor('host'), m => dispatch('host', m)));
+    room.order.forEach(id => id !== 'host' && conns[id]?.open && conns[id].send({ t: 'view', v: viewFor(id), lobby: room.phase === 'lobby' })); };
+  const dispatch = (pid, m) => {
+    if (pid === 'host' && m.a === 'start' && room.phase === 'lobby' && room.order.length >= G.min) G.start(room);
+    else if (pid === 'host' && m.a === 'again') { room.phase = 'lobby'; room.d = {}; }
+    else if (room.phase !== 'lobby') G.act(room, pid, m);
+    draw();
+  };
+  peer.on('connection', c => {
+    const id = 'p' + (++n);
+    c.on('data', m => {
+      if (m.t === 'join') {
+        if (room.phase !== 'lobby') return c.send({ t: 'err', msg: 'La partie a déjà commencé.' });
+        room.players[id] = { name: String(m.name).slice(0, 20) }; room.order.push(id); conns[id] = c; draw();
+      } else if (m.t === 'act' && room.players[id]) dispatch(id, m.msg);
+    });
+    c.on('close', () => { if (room.phase === 'lobby' && room.players[id]) { delete room.players[id]; room.order = room.order.filter(x => x !== id); } delete conns[id]; draw(); });
+  });
+  draw();
+}
+
+function joinRoom() {
+  const code = h('input', { placeholder: 'Code (4 lettres)', maxlength: 4, autocapitalize: 'characters', autocomplete: 'off' }), nm = h('input', { placeholder: 'Ton prénom', value: savedName() || active()[0] || '' });
+  const status = h('p', { class: 'mut' });
+  show('Rejoindre une room', code, h('p'), nm, btn('Rejoindre', () => {
+    const c = code.value.trim().toUpperCase(), name = nm.value.trim(); if (c.length !== 4 || !name) return status.textContent = 'Entre le code et ton prénom.';
+    save('myname', name); status.textContent = 'Connexion…';
+    const peer = new Peer(); onLeave(() => peer.destroy());
+    const fail = msg => { status.textContent = msg; };
+    peer.on('error', () => fail('Room introuvable. Vérifie le code.'));
+    peer.on('open', () => {
+      const conn = peer.connect(PREFIX + c, { reliable: true });
+      conn.on('open', () => conn.send({ t: 'join', name }));
+      conn.on('data', m => {
+        if (m.t === 'err') return fail(m.msg);
+        if (m.t === 'view') show('Room ' + c, renderView(m.v, msg => conn.send({ t: 'act', msg })));
+      });
+      conn.on('close', () => show('Room ' + c, h('p', { class: 'mut' }, 'La room est fermée.'), btn('Accueil', () => location.hash = '#/')));
+    });
+  }), status);
+}
+
+// ---------- routeur ----------
+function route() {
+  cleanups.forEach(f => f()); cleanups = [];
+  const [, a, b] = location.hash.slice(1).split('/');
+  if (a === 'joueurs') playersPage();
+  else if (a === 'jeu') localGame(b);
+  else if (a === 'room') hostRoom(b);
+  else if (a === 'rejoindre') joinRoom();
+  else home();
+}
+addEventListener('hashchange', route);
+route();
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
