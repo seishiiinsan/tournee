@@ -93,7 +93,7 @@ const ROOM_GAMES = {
           ? { big: 'Mot mémorisé', lines: [`En attente des autres (${Object.keys(d.seen).length}/${room.order.length})`] }
           : { lines: ['Ton mot secret :'], big: r === 'white' ? "Tu es Mr White ! Pas de mot : bluffe." : r === 'under' ? d.under : d.civil, buttons: [{ label: "J'ai vu mon mot", msg: { a: 'seen' } }] };
       }
-      if (room.phase === 'talk') return { big: `Tour ${d.round} : indices`, lines: ['Chacun donne un mot ou une courte phrase en lien avec son mot, dans cet ordre :', d.order.filter(id => !d.dead[id]).map(nm).join(' → '), d.dead[pid] ? 'Tu es éliminé : tu observes.' : ''].filter(Boolean),
+      if (room.phase === 'talk') return { big: `Tour ${d.round} : indices`, lines: ['Chacun donne un mot ou une courte phrase en lien avec son mot, dans cet ordre :', d.order.filter(id => !d.dead[id]).map(nm).join(' → '), d.dead[pid] && !room.local ? 'Tu es éliminé : tu observes.' : ''].filter(Boolean),
         buttons: hostBtn(pid, { label: 'Passer au vote', msg: { a: 'vote' } }) };
       if (room.phase === 'vote') return d.dead[pid] ? { big: 'Éliminé', lines: ['Tu observes le vote…'] }
         : d.votes[pid] ? { big: 'Vote enregistré', lines: [`En attente des autres (${Object.keys(d.votes).length}/${alive.length})`] }
@@ -140,6 +140,7 @@ const ROOM_GAMES = {
 };
 
 const LOCAL_GAMES = [
+  { id: 'undercover', name: 'Undercover', emoji: '🕵️', desc: 'On se passe le téléphone pour découvrir son mot en secret.' },
   { id: 'av', name: 'Action ou Vérité', emoji: '🎭', desc: 'Chacun son tour, un défi ou une question.' },
   { id: 'jamais', name: "Je n'ai jamais", emoji: '🙈', desc: 'Levez la main si vous l’avez déjà fait.' },
   { id: 'susc', name: 'Le plus susceptible', emoji: '👉', desc: 'Au « 3, 2, 1 », tout le monde pointe quelqu’un.' },

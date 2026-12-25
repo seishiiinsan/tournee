@@ -71,6 +71,7 @@ const deck = (arr) => { let q = []; return () => { if (!q.length) q = shuffle(ar
 
 function localGame(id) {
   const g = LOCAL_GAMES.find(x => x.id === id); if (!g) return home();
+  if (id === 'undercover') return requirePlayers(3, g.name, () => localUndercover(g));
   if (id === 'av') return requirePlayers(2, g.name, () => {
     const act = deck(CONTENT.action), ver = deck(CONTENT.verite); let i = 0, order = shuffle(active());
     const turn = () => show(g.name, h('div', { class: 'big' }, order[i % order.length]), h('p', { class: 'mut' }, 'À toi de choisir'),
@@ -90,6 +91,24 @@ function localGame(id) {
     show(g.name, out, btn('Tirer au sort 🎲', go));
   });
   if (id === 'devine') return devine(g);
+}
+
+
+// Undercover sur un seul téléphone : même moteur que la room, avec passage du téléphone
+function localUndercover(g) {
+  const G = ROOM_GAMES.undercover, ns = shuffle(active()), room = { local: true, game: 'undercover', phase: 'lobby', players: {}, order: [], d: {} };
+  ns.forEach((n, i) => { const id = i ? 'p' + i : 'host'; room.players[id] = { name: n }; room.order.push(id); });
+  let cur = null;   // joueur dont on affiche le secret
+  const sendAs = (pid, m) => { cur = null; if (m.a === 'again') G.start(room); else G.act(room, pid, m); draw(); };
+  const draw = () => {
+    const pid = room.phase === 'reveal' ? room.order.find(id => !room.d.seen[id])
+      : room.phase === 'vote' ? room.order.find(id => !room.d.dead[id] && !room.d.votes[id]) : null;
+    if (pid && cur !== pid) return show(g.name, h('p', { class: 'mut' }, room.phase === 'reveal' ? 'Découvre ton mot en secret' : 'Au tour de voter'), h('div', { class: 'big' }, `Passe le téléphone à ${room.players[pid].name}`), btn(`C'est moi, ${room.players[pid].name}`, () => { cur = pid; draw(); }));
+    const v = G.view(room, pid || 'host');
+    if (pid && room.phase === 'reveal') v.buttons = [{ label: 'Compris, cacher mon mot', msg: { a: 'seen' } }];
+    show(g.name, renderView(v, m => sendAs(pid || 'host', m)), room.phase === 'end' && btn('Menu', () => location.hash = '#/', 'alt'));
+  };
+  G.start(room); draw();
 }
 
 function devine(g) {
