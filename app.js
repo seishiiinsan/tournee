@@ -54,7 +54,7 @@ function home() {
     h('p', { class: 'who' }, active().length ? `Ce soir : ${active().join(', ')}` : 'Personne n’est encore inscrit.', ' ', h('a', { href: '#/joueurs' }, active().length ? 'modifier' : 'ajouter les prénoms')),
     h('h2', {}, 'Chacun sur son téléphone'),
     h('div', { class: 'cards' }, Object.entries(ROOM_GAMES).map(([id, g], i) => card(`#/room/${id}`, id, g.name, g.desc, 'En room', i ? '' : 'hero')),
-      card('#/rejoindre', 'rejoindre', 'Rejoindre avec un code', 'Quelqu’un a déjà ouvert une room.', 'Code à 4 lettres', 'join')),
+      card('#/rejoindre', 'rejoindre', 'Rejoindre avec un code', 'Quelqu’un a déjà ouvert une room.', 'Code à 4 lettres', 'join wide')),
     h('h2', {}, 'Un seul téléphone qu’on se passe'),
     h('div', { class: 'cards' }, LOCAL_GAMES.map((g, i) => card(`#/jeu/${g.id}`, g.id, g.name, g.desc, '1 téléphone', i ? '' : 'hero')),
       card('#/joueurs', 'equipes', 'Joueurs & équipes', 'Prénoms, équipes au hasard, compositions gardées.', 'Préparer', 'join')));

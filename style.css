@@ -48,6 +48,10 @@ h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.16em;margin:30px 4p
   .cards{grid-template-columns:repeat(3,1fr);gap:18px}
   .card.hero,.card.join{grid-column:span 1}.card.hero .art{height:112px}.card.hero b{font-size:1.12rem}
   .card .art{height:150px}.card{padding:0 20px 20px;border-radius:28px}.card:hover{transform:translateY(-4px)}.card b{font-size:1.25rem}
+  .card.wide{grid-column:1/-1;display:grid;grid-template-columns:260px 1fr;grid-template-rows:1fr auto auto 1fr;column-gap:28px;padding:10px 28px}
+  .card.wide .art{grid-row:1/5;grid-column:1;height:130px;align-self:center;margin:0}
+  .card.wide .tag{position:static;grid-column:2;grid-row:2;justify-self:start;margin-bottom:6px}
+  .card.wide b{grid-column:2;grid-row:3;font-size:1.5rem}.card.wide .sub{grid-column:2;grid-row:4;align-self:start}
   .mark{display:none}.who{margin-top:0}
   body:not(.home) main{max-width:520px;margin:0 0 0 clamp(30px,6vw,110px);padding-top:30px}
   .deco{display:block;position:fixed;right:5vw;bottom:8vh;width:min(38vw,560px);pointer-events:none;opacity:.95}
