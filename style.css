@@ -52,7 +52,7 @@ h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.16em;margin:30px 4p
   .card.hero{grid-column:span 1}
   .card .art,.card.hero .art{height:150px}.card{padding:0 20px 20px;border-radius:28px;margin-bottom:18px}.card:hover{transform:translateY(-4px)}.card b,.card.hero b{font-size:1.25rem}
   body:not(.home) main{max-width:520px;margin:0 0 0 clamp(30px,6vw,110px);padding-top:30px}
-  .deco{display:block;position:fixed;right:5vw;bottom:8vh;width:min(38vw,560px);pointer-events:none;opacity:.95}
+  .deco{display:block;position:fixed;right:5vw;bottom:8vh;width:min(560px,calc(89vw - 830px));pointer-events:none;opacity:.95}
 }
 .btn{display:block;width:100%;background:var(--fg);color:var(--bg);border:0;border-radius:999px;padding:19px;font:inherit;font-weight:800;font-size:1.1rem;margin:12px 0;text-align:center;text-decoration:none;letter-spacing:-.01em}
 .btn.alt,.btn.gold{background:transparent;color:var(--fg);box-shadow:inset 0 0 0 2px var(--fg)}
@@ -78,3 +78,29 @@ input[type=checkbox]{width:26px;height:26px;accent-color:var(--fg);flex:none;pad
 .who-row{display:flex;align-items:center;gap:10px;margin:4px 0}.who-row .av{width:28px;height:28px;cursor:default}
 
 @media(min-width:900px){body.narrow main{max-width:640px}}
+
+@media(max-width:1199px){.deco{display:none}}
+/* Trait suspect */
+.board{display:block;width:100%;aspect-ratio:1;background:#fff;border-radius:18px;touch-action:none;margin:12px 0}
+.board path{fill:none;stroke-width:16;stroke-linecap:round;stroke-linejoin:round}
+.board.small{width:min(100%,300px)}
+.turn{display:flex;align-items:center;gap:12px;font-size:1.25rem;font-weight:800;margin:10px 0}
+.turn .ink{width:26px;height:26px;border-radius:50%;box-shadow:0 0 0 3px #fff;flex:none}
+/* listes à toucher : indices, classement */
+.pick{display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:8px 16px;margin:8px 0;border:0;border-radius:16px;background:color-mix(in srgb,var(--fg) 12%,transparent);color:inherit;font:inherit;font-size:1.15rem;font-weight:700;text-align:left}
+.pick .n{min-width:1.6ch;font-weight:900;font-size:1.4rem;font-variant-numeric:tabular-nums}
+.pick.on{background:var(--fg);color:var(--bg)}
+.pick.off{text-decoration:line-through;opacity:.5}
+.pick.bad{box-shadow:inset 0 0 0 3px var(--fg)}
+.pick small{margin-left:auto;font-weight:600;opacity:.8}
+.ends{display:flex;justify-content:space-between;gap:16px;font-weight:800;line-height:1.2;margin:14px 0}.ends>:last-child{text-align:right}
+.score{font-weight:800;opacity:.8;margin:6px 0}
+/* Le Curseur */
+.dial{display:block;width:100%;touch-action:none;margin:10px 0 0}
+input[type=range]{appearance:none;-webkit-appearance:none;border:0;padding:0;height:44px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:9px;background:color-mix(in srgb,var(--fg) 30%,transparent)}
+input[type=range]::-moz-range-track{height:8px;border-radius:9px;background:color-mix(in srgb,var(--fg) 30%,transparent)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:36px;height:36px;margin-top:-14px;border-radius:50%;background:var(--fg)}
+input[type=range]::-moz-range-thumb{width:36px;height:36px;border:0;border-radius:50%;background:var(--fg)}
+input[type=range]:focus-visible{outline:3px solid var(--fg);border-radius:12px}
+.number{font-size:clamp(5rem,32vw,9rem);font-weight:900;letter-spacing:-.06em;line-height:1;margin:6px 0 0;font-variant-numeric:tabular-nums}

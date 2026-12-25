@@ -6,14 +6,14 @@ const onLeave = f => cleanups.push(f);
 // Couleur de fond / d'encre de chaque jeu : l'écran entier prend la couleur du jeu en cours,
 // pour qu'on reconnaisse la partie d'un coup d'oeil quand le téléphone change de main dans une pièce sombre.
 const INK = ['#0d0d0f', '#f2efe9'];
-const THEMES = { undercover: ['#2c3cff', '#ffffff'] };
+const THEMES = { undercover: ['#2c3cff', '#ffffff'], trait: ['#ffd23f', '#1a1400'], doublon: ['#8fe0bd', '#06241a'], dix: ['#ff5b2e', '#160a04'], curseur: ['#c9a6ff', '#1c0f33'] };
 function theme(id) {
   const [bg, fg] = THEMES[id] || INK, s = document.documentElement.style;
   s.setProperty('--bg', bg); s.setProperty('--fg', fg);
   document.querySelector('meta[name=theme-color]').content = bg;
   document.body.classList.toggle('home', !THEMES[id]);
 }
-const card = (g, cls) => { const [bg, fg] = THEMES[g.id] || INK; return h('a', { class: 'card ' + cls, href: `#/jeu/${g.id}`, style: `--bg:${bg};--fg:${fg}` }, h('span', { class: 'tag' }, `${g.min} joueurs et +`), h('div', { class: 'art', html: ART[g.id] }), h('b', {}, g.name), h('span', { class: 'sub' }, g.desc)); };
+const card = (g, cls) => { const [bg, fg] = THEMES[g.id] || INK; return h('a', { class: 'card ' + cls, href: `#/jeu/${g.id}`, style: `--bg:${bg};--fg:${fg}` }, h('span', { class: 'tag' }, g.max ? `${g.min} à ${g.max} joueurs` : `${g.min} joueurs et +`), h('div', { class: 'art', html: ART[g.id] }), h('b', {}, g.name), h('span', { class: 'sub' }, g.desc)); };
 
 // ---------- helpers ----------
 const h = (tag, attrs = {}, ...kids) => {
@@ -86,7 +86,14 @@ function playersPage() {
     teamsBox, h('h2', {}, 'Compositions enregistrées'), saved);
 }
 
-// ---------- jeux locaux ----------
+// ---------- jeux ----------
+const say = (...t) => h('p', { class: 'mut' }, t), big = t => h('div', { class: 'big' }, t);
+const menuBtn = () => btn('Menu', () => location.hash = '#/', 'alt');
+// Redessine l'écran en cours sans remonter en haut de la liste
+const keepScroll = f => { const y = scrollY; f(); scrollTo(0, y); };
+// Écran neutre entre deux joueurs : rien de secret n'est affiché tant que la bonne personne n'a pas confirmé.
+const passTo = (g, p, hint, then) => show(g.name, say(hint), avOf(p), big(`Passe le téléphone à ${p}`), btn(`C'est moi, ${p}`, then));
+
 function requirePlayers(min, title, render) {
   if (active().length < min) return show(title, h('p', { class: 'mut' }, `Il faut au moins ${min} joueur(s) présent(s).`), btn('Ajouter des joueurs', () => location.hash = '#/joueurs'));
   render();
@@ -94,57 +101,10 @@ function requirePlayers(min, title, render) {
 
 function game(id) {
   const g = GAMES.find(x => x.id === id); if (!g) return home();
+  const n = active().length;
+  if (g.max && n > g.max) return show(g.name, say(`Ce jeu se joue à ${g.max} maximum, vous êtes ${n}. Décoche quelques prénoms.`), btn('Gérer les joueurs', () => location.hash = '#/joueurs'));
   requirePlayers(g.min, g.name, () => PLAY[id](g));
 }
-
-// ---------- Undercover ----------
-function undercover(g) {
-  const ROLE = { civil: 'Civil', under: 'Undercover', white: 'Mr White' };
-  const say = t => h('p', { class: 'mut' }, t), big = t => h('div', { class: 'big' }, t);
-  const order = shuffle(active()), n = order.length;
-  let words, role, alive, round;
-
-  const start = () => {
-    words = shuffle(pick(UNDERCOVER_PAIRS)); role = {}; alive = [...order]; round = 1;
-    const under = n >= 9 ? 2 : 1, white = n >= 6 ? 1 : 0;
-    shuffle(order).forEach((p, i) => role[p] = i < under ? 'under' : i < under + white ? 'white' : 'civil');
-    pass(0);
-  };
-  const pass = i => {
-    if (i >= n) return clues();
-    const p = order[i];
-    show(g.name, say('Découvre ton mot en secret'), avOf(p), big(`Passe le téléphone à ${p}`), btn(`C'est moi, ${p}`, () => secret(i)));
-  };
-  const secret = i => {
-    const r = role[order[i]];
-    show(g.name, ...(r === 'white' ? [big('Tu es Mr White !'), say("Tu n'as pas de mot : bluffe.")] : [say('Ton mot secret :'), big(words[r === 'under' ? 1 : 0])]),
-      btn('Compris, cacher mon mot', () => pass(i + 1)));
-  };
-  const clues = () => show(g.name, big(`Tour ${round} : indices`), say('Chacun donne un indice en lien avec son mot, dans cet ordre :'), say(shuffle(alive).join(' → ')), btn('Passer au vote', vote));
-  const vote = () => show(g.name, big('Pointez du doigt !'), say('À trois, tout le monde pointe la personne à éliminer en même temps.'), say('Celui qui tient le téléphone touche le joueur désigné.'),
-    ...alive.map(p => btn(p, () => eliminate(p))), btn('Égalité : personne ne part', () => eliminate(null), 'alt'));
-  const eliminate = p => {
-    if (!p) return show(g.name, big('Égalité : personne ne part'), btn('Continuer', next));
-    alive = alive.filter(x => x !== p);
-    show(g.name, avOf(p), big(`${p} sort du jeu`), say(`Son rôle : ${ROLE[role[p]]}`), btn('Continuer', () => role[p] === 'white' ? guess(p) : next()));
-  };
-  const guess = p => show(g.name, avOf(p), big(`${p}, devine le mot des civils`), say('À voix haute, une seule chance.'), btn('Mot trouvé', () => end('Mr White a trouvé le mot !')), btn('Raté', next, 'alt'));
-  const next = () => {
-    const bad = alive.filter(p => role[p] !== 'civil').length;
-    if (!bad) return end('Les civils gagnent !');
-    if (alive.length - bad <= bad) return end('Les intrus gagnent !');
-    round++; clues();
-  };
-  const end = title => {
-    const who = r => order.filter(p => role[p] === r).join(', ');
-    show(g.name, big(title), say(`Mot des civils : ${words[0]}`), say(`Mot de l'undercover : ${words[1]}`), say(`Undercover : ${who('under')}`), who('white') && say(`Mr White : ${who('white')}`),
-      btn('Rejouer', start), btn('Menu', () => location.hash = '#/', 'alt'));
-  };
-  start();
-}
-
-// Un lanceur par jeu du catalogue
-const PLAY = { undercover };
 
 // ---------- routeur ----------
 function route() {
