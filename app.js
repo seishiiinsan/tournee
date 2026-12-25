@@ -74,7 +74,7 @@ function playersPage() {
     list.replaceChildren(...players.map((p, i) => h('div', { class: 'chip' + (p.on ? '' : ' off') },
       h('label', {}, h('input', { type: 'checkbox', checked: p.on, onchange: e => { p.on = e.target.checked; save('players', players); draw(); } }), h('span', { class: 'av', title: 'Changer de personnage', html: avatar(p.av), onclick: ev => { ev.preventDefault(); p.av = newAvatar(); save('players', players); draw(); } }), p.name),
       h('button', { 'aria-label': 'Supprimer ' + p.name, onclick: () => { players.splice(i, 1); save('players', players); draw(); } }, '✕'))));
-    savedDraw();
+    savedDraw(); chrome();
   };
   const teamsView = (teams) => teams.map((t, i) => h('div', { class: 'team' }, h('b', {}, i + 1), h('div', {}, t.join(', '))));
   const gen = n => { current = split(active(), n); teamsBox.replaceChildren(...teamsView(current),
@@ -233,6 +233,7 @@ function route() {
   cleanups.forEach(f => f()); cleanups = [];
   const [, a, b] = location.hash.slice(1).split('/');
   theme(a === 'jeu' || a === 'room' ? b : null);
+  document.body.classList.toggle('narrow', a === 'joueurs' || a === 'rejoindre');
   deco = (a === 'jeu' || a === 'room') ? ART[b] : null; chrome();
   if (a === 'joueurs') playersPage();
   else if (a === 'jeu') localGame(b);

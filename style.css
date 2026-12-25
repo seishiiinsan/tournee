@@ -80,3 +80,5 @@ input[type=checkbox]{width:26px;height:26px;accent-color:var(--fg);flex:none;pad
 .av svg,.avbig svg,.avin svg{width:100%;height:100%;display:block}
 .avbig{width:96px;height:96px;border-radius:50%;overflow:hidden;margin:18px 0 0}.avin{width:100%;height:100%}
 .who-row{display:flex;align-items:center;gap:10px;margin:4px 0}.who-row .av{width:28px;height:28px;cursor:default}
+
+@media(min-width:900px){body.narrow main{max-width:640px}}
