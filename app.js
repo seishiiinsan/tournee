@@ -36,13 +36,16 @@ function chrome() {
   const [, a] = location.hash.slice(1).split('/'), t = a === 'joueurs' ? 'joueurs' : a === 'rejoindre' ? 'rejoindre' : (a === 'jeu' || a === 'room') ? '' : 'jeux';
   document.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', x.dataset.t === t));
   const cs = document.getElementById('ce-soir'), act = active();
-  cs.replaceChildren(h('h3', {}, `Ce soir · ${act.length}`), ...(act.length ? act.map(n => h('div', {}, n)) : [h('div', { class: 'hint' }, 'Aucun prénom')]), h('a', { href: '#/joueurs' }, 'Modifier'));
+  cs.replaceChildren(h('h3', {}, `Ce soir · ${act.length}`), ...(act.length ? act.map(n => h('div', { class: 'who-row' }, avOf(n, 'av'), n)) : [h('div', { class: 'hint' }, 'Aucun prénom')]), h('a', { href: '#/joueurs' }, 'Modifier'));
 }
 const btn = (label, onclick, cls = '') => h('button', { class: 'btn ' + cls, onclick }, label);
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('tournee.' + k)) ?? d; } catch { return d; } };
 const save = (k, v) => localStorage.setItem('tournee.' + k, JSON.stringify(v));
-let players = load('players', []);   // [{name,on}]
+let players = load('players', []);   // [{name,on,av}]
+const newAvatar = () => { const used = new Set(players.map(p => p.av)), free = [...Array(AVATAR_COUNT).keys()].filter(i => !used.has(i)); return pick(free.length ? free : [...Array(AVATAR_COUNT).keys()]); };
+players.forEach(p => { if (p.av == null) p.av = newAvatar(); }); save('players', players);
+const avOf = (name, cls = 'avbig') => { const p = players.find(x => x.name === name); return p ? h('div', { class: cls, html: avatar(p.av) }) : null; };
 let comps = load('comps', []);       // [{id,name,teams:[[names]]}]
 const active = () => players.filter(p => p.on).map(p => p.name);
 const split = (list, n) => { const t = Array.from({ length: n }, () => []); shuffle(list).forEach((p, i) => t[i % n].push(p)); return t; };
@@ -65,11 +68,11 @@ function playersPage() {
   const input = h('input', { placeholder: 'Ajouter un prénom', autocomplete: 'off', enterkeyhint: 'done' });
   const list = h('div'), teamsBox = h('div'), saved = h('div');
   let current = null;
-  const add = () => { const n = input.value.trim(); if (n && !players.some(p => p.name.toLowerCase() === n.toLowerCase())) { players.push({ name: n, on: true }); save('players', players); } input.value = ''; draw(); input.focus(); };
+  const add = () => { const n = input.value.trim(); if (n && !players.some(p => p.name.toLowerCase() === n.toLowerCase())) { players.push({ name: n, on: true, av: newAvatar() }); save('players', players); } input.value = ''; draw(); input.focus(); };
   input.addEventListener('keydown', e => e.key === 'Enter' && add());
   const draw = () => {
     list.replaceChildren(...players.map((p, i) => h('div', { class: 'chip' + (p.on ? '' : ' off') },
-      h('label', {}, h('input', { type: 'checkbox', style: 'width:auto', checked: p.on, onchange: e => { p.on = e.target.checked; save('players', players); draw(); } }), p.name),
+      h('label', {}, h('input', { type: 'checkbox', checked: p.on, onchange: e => { p.on = e.target.checked; save('players', players); draw(); } }), h('span', { class: 'av', title: 'Changer de personnage', html: avatar(p.av), onclick: ev => { ev.preventDefault(); p.av = newAvatar(); save('players', players); draw(); } }), p.name),
       h('button', { 'aria-label': 'Supprimer ' + p.name, onclick: () => { players.splice(i, 1); save('players', players); draw(); } }, '✕'))));
     savedDraw();
   };
@@ -96,7 +99,7 @@ function localGame(id) {
   if (id === 'undercover') return requirePlayers(3, g.name, () => localUndercover(g));
   if (id === 'av') return requirePlayers(2, g.name, () => {
     const act = deck(CONTENT.action), ver = deck(CONTENT.verite); let i = 0, order = shuffle(active());
-    const turn = () => show(g.name, h('div', { class: 'big' }, order[i % order.length]), h('p', { class: 'mut' }, 'À toi de choisir'),
+    const turn = () => show(g.name, avOf(order[i % order.length]), h('div', { class: 'big' }, order[i % order.length]), h('p', { class: 'mut' }, 'À toi de choisir'),
       btn('Action', () => res('Action', act())), btn('Vérité', () => res('Vérité', ver()), 'gold'));
     const res = (k, t) => show(g.name, h('p', { class: 'mut' }, `${order[i % order.length]} · ${k}`), h('div', { class: 'big' }, t), btn('Joueur suivant', () => { i++; turn(); }));
     turn();
@@ -108,9 +111,9 @@ function localGame(id) {
     next();
   });
   if (id === 'tirage') return requirePlayers(2, g.name, () => {
-    let last; const out = h('div', { class: 'big' }, '?');
-    const go = () => { let n = 0; const iv = setInterval(() => { last = pick(active()); out.textContent = last; if (++n > 14) clearInterval(iv); }, 90); onLeave(() => clearInterval(iv)); };
-    show(g.name, out, btn('Tirer au sort', go));
+    let last; const out = h('div', { class: 'big' }, '?'), face = h('div', { class: 'avbig' });
+    const go = () => { let n = 0; const iv = setInterval(() => { last = pick(active()); out.textContent = last; face.replaceChildren(avOf(last, 'avin') || ''); if (++n > 14) clearInterval(iv); }, 90); onLeave(() => clearInterval(iv)); };
+    show(g.name, face, out, btn('Tirer au sort', go));
   });
   if (id === 'devine') return devine(g);
 }
@@ -125,7 +128,7 @@ function localUndercover(g) {
   const draw = () => {
     const pid = room.phase === 'reveal' ? room.order.find(id => !room.d.seen[id])
       : room.phase === 'vote' ? room.order.find(id => !room.d.dead[id] && !room.d.votes[id]) : null;
-    if (pid && cur !== pid) return show(g.name, h('p', { class: 'mut' }, room.phase === 'reveal' ? 'Découvre ton mot en secret' : 'Au tour de voter'), h('div', { class: 'big' }, `Passe le téléphone à ${room.players[pid].name}`), btn(`C'est moi, ${room.players[pid].name}`, () => { cur = pid; draw(); }));
+    if (pid && cur !== pid) return show(g.name, h('p', { class: 'mut' }, room.phase === 'reveal' ? 'Découvre ton mot en secret' : 'Au tour de voter'), avOf(room.players[pid].name), h('div', { class: 'big' }, `Passe le téléphone à ${room.players[pid].name}`), btn(`C'est moi, ${room.players[pid].name}`, () => { cur = pid; draw(); }));
     const v = G.view(room, pid || 'host');
     if (pid && room.phase === 'reveal') v.buttons = [{ label: 'Compris, cacher mon mot', msg: { a: 'seen' } }];
     show(g.name, renderView(v, m => sendAs(pid || 'host', m)), room.phase === 'end' && btn('Menu', () => location.hash = '#/', 'alt'));
